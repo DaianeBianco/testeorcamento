@@ -35,7 +35,7 @@ function ListaTextos({ itens, onChange, rotuloNovo = 'Adicionar linha' }) {
         <div className="lista-linha" key={i}>
           <span className="marcador">•</span>
           <textarea rows={2} value={t} onChange={(e) => { const a = [...itens]; a[i] = e.target.value; onChange(a); }} />
-          <button className="icone" title="Remover" aria-label="Remover linha" onClick={() => onChange(itens.filter((_, j) => j !== i))}>×</button>
+          <button className="btn-remover" title="Remover" aria-label="Remover linha" onClick={() => onChange(itens.filter((_, j) => j !== i))}>Remover</button>
         </div>
       ))}
       <button className="link" onClick={() => onChange([...itens, ''])}>+ {rotuloNovo}</button>
@@ -61,7 +61,7 @@ function TabelaEditavel({ colunas, linhas, onChange, novo, rodape }) {
                     : <Txt value={l[c.k]} onChange={(v) => set(i, c.k, v)} />}
                 </td>
               ))}
-              <td><button className="icone" aria-label="Remover linha" onClick={() => onChange(linhas.filter((_, j) => j !== i))}>×</button></td>
+              <td><button className="btn-remover" aria-label="Remover linha" onClick={() => onChange(linhas.filter((_, j) => j !== i))}>Remover</button></td>
             </tr>
           ))}
         </tbody>
@@ -139,6 +139,9 @@ export default function App() {
       <header className="topo">
         <img src="./logo-thunder-branco.png" alt="Thunder" className="logo" />
         <div className="topo-titulo">Report · <strong>Orçamentos e propostas</strong> <span className="tag-teste">versão de teste</span></div>
+        <div className="topo-direita">
+          <span className="salvo">✓ Tudo é salvo automaticamente</span>
+        </div>
       </header>
       <nav className="abas-principais" aria-label="Seções">
         {[['propostas', 'Propostas'], ['funcoes', 'Banco de preços · Funções (HH)'], ['materiais', 'Materiais e cotações'], ['config', 'Configurações e backup']].map(([k, t]) => (
@@ -202,8 +205,8 @@ function ListaPropostas({ db, setDb, abrir, setAviso }) {
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{brl(resumo(p).total)}</td>
                   <td>{dataBR(p.dados.dataEmissao)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    <button className="btn pequeno" onClick={() => abrir(p.id)}>Abrir</button>{' '}
-                    <Confirma className="icone" aria="Excluir proposta" pergunta={`Excluir ${numeroProposta(p)}?`} onSim={() => setDb((d) => ({ ...d, propostas: d.propostas.filter((x) => x.id !== p.id) }))}>×</Confirma>
+                    <button className="btn escuro" onClick={() => abrir(p.id)}>Abrir proposta</button>{' '}
+                    <Confirma className="btn-remover" aria="Excluir proposta" pergunta={`Excluir ${numeroProposta(p)}?`} onSim={() => setDb((d) => ({ ...d, propostas: d.propostas.filter((x) => x.id !== p.id) }))}>Excluir</Confirma>
                   </td>
                 </tr>
               ))}
@@ -256,23 +259,46 @@ const AJUDA_PASSO = [
   ['Conferir e baixar os arquivos', 'Confira o checklist e baixe o Word e o PDF. Se precisar mudar algo depois de enviar ao cliente, clique em “Gerar revisão”: a versão atual fica guardada e a nova recebe R01, R02…'],
 ];
 
+function statusPasso(p, i, R) {
+  const t = (v) => !!String(v || '').trim();
+  switch (i) {
+    case 0: return t(p.dados.cliente) && t(p.dados.titulo) && t(p.dados.docRef) ? 'ok' : 'falta';
+    case 1: return t(p.textos.objeto) && p.escopo.some((s) => s.itens.some(t)) ? 'ok' : 'falta';
+    case 2: return p.materiais.length ? 'ok' : 'falta';
+    case 3: return p.custos.mo.length ? 'ok' : 'falta';
+    case 4: return R.total > 0 ? 'ok' : 'falta';
+    case 5: return t(p.assinante.nome) && p.condicoes.some((c) => t(c.texto)) ? 'ok' : 'falta';
+    default: return '';
+  }
+}
+
 function Editor({ p, db, setDb, upd, voltar, setAviso }) {
-  const [passo, setPasso] = useState(0);
+  const [passo, setPassoRaw] = useState(0);
+  const setPasso = (i) => { setPassoRaw(i); try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { /* ignora */ } };
   const R = resumo(p);
   const set = (path, v) => upd((q) => { const ks = path.split('.'); let o = q; ks.slice(0, -1).forEach((k) => { o = o[k]; }); o[ks.at(-1)] = v; return q; });
   return (
     <div>
       <div className="editor-topo">
         <div>
-          <button className="link" onClick={voltar}>← Propostas</button>
+          <button className="btn pequeno" onClick={voltar}>← Voltar para a lista de propostas</button>
           <h1>{numeroProposta(p)} · <span className="rev">{p.rev}</span></h1>
           <div className="suave">{p.dados.titulo || 'Sem título'} · {p.disciplina}</div>
         </div>
         <div className="total-box"><span>Preço global</span><strong>{brl(R.total)}</strong></div>
       </div>
       <nav className="passos" aria-label="Etapas da proposta">
-        {PASSOS.map((t, i) => <button key={t} className={i === passo ? 'ativo' : i < passo ? 'feito' : ''} onClick={() => setPasso(i)}><span>{i + 1}</span>{t}</button>)}
+        {PASSOS.map((t, i) => {
+          const st = statusPasso(p, i, R);
+          return (
+            <button key={t} className={(i === passo ? 'ativo ' : '') + (st === 'ok' ? 'ok' : st === 'falta' ? 'falta' : '')} onClick={() => setPasso(i)}
+              title={st === 'ok' ? 'Etapa preenchida' : st === 'falta' ? 'Falta preencher' : ''}>
+              <span>{st === 'ok' ? '✓' : i + 1}</span>{t}{st === 'falta' && <em className="ponto-falta" aria-label="falta preencher" />}
+            </button>
+          );
+        })}
       </nav>
+      <div className="legenda-passos"><span><i className="leg-ok">✓</i> etapa preenchida</span><span><i className="leg-falta" /> falta preencher</span><span>Clique em qualquer etapa para ir direto a ela.</span></div>
       <div className="passo-corpo">
         <Ajuda titulo={`Etapa ${passo + 1} · ${AJUDA_PASSO[passo][0]}`}>{AJUDA_PASSO[passo][1]}</Ajuda>
         {passo === 0 && <PassoDados p={p} set={set} />}
@@ -284,9 +310,11 @@ function Editor({ p, db, setDb, upd, voltar, setAviso }) {
         {passo === 6 && <PassoGerar p={p} upd={upd} R={R} db={db} setAviso={setAviso} />}
       </div>
       <div className="navegacao">
-        <button className="btn" disabled={passo === 0} onClick={() => setPasso(passo - 1)}>← Anterior</button>
+        <button className="btn grande" disabled={passo === 0} onClick={() => setPasso(passo - 1)}>← Voltar etapa</button>
         <span className="suave">Etapa {passo + 1} de {PASSOS.length} · salvo automaticamente</span>
-        <button className="btn escuro" disabled={passo === PASSOS.length - 1} onClick={() => setPasso(passo + 1)}>Próximo →</button>
+        {passo < PASSOS.length - 1
+          ? <button className="btn amarelo grande" onClick={() => setPasso(passo + 1)}>Próximo: {PASSOS[passo + 1]} →</button>
+          : <button className="btn grande" onClick={voltar}>Voltar para a lista de propostas</button>}
       </div>
     </div>
   );
@@ -404,7 +432,7 @@ function PassoMateriais({ p, set, db, setAviso }) {
                     <td style={{ textAlign: 'right' }}>{brl(custoLinha(l))}</td>
                     <td><Badge tipo={corSit[sit]}>{sit}</Badge></td>
                     <td style={{ textAlign: 'center' }}><input type="checkbox" checked={!!l.naProposta} onChange={(e) => upd('naProposta', e.target.checked)} aria-label="Mostrar na tabela de materiais da proposta" /></td>
-                    <td><button className="icone" aria-label="Remover" onClick={() => set('materiais', p.materiais.filter((_, j) => j !== i))}>×</button></td>
+                    <td><button className="btn-remover" aria-label="Remover" onClick={() => set('materiais', p.materiais.filter((_, j) => j !== i))}>Remover</button></td>
                   </tr>
                 );
               })}
@@ -445,7 +473,7 @@ function PassoMO({ p, set, db, setAviso }) {
                     </td>
                     {l.manual ? (<><td colSpan={4} className="suave">valor fechado</td><td /><td><Num value={l.valor} onChange={(v) => upd({ valor: v })} /></td></>)
                       : (<><td><Num value={l.qtd} onChange={(v) => upd({ qtd: v })} /></td><td><Num value={l.dias} onChange={(v) => upd({ dias: v })} /></td><td><Num value={l.horasDia} onChange={(v) => upd({ horasDia: v })} /></td><td><Num value={l.valorHH} onChange={(v) => upd({ valorHH: v })} /></td><td>{num2(hhMO(l))}</td><td style={{ textAlign: 'right' }}>{brl(custoMO(l))}</td></>)}
-                    <td><button className="icone" aria-label="Remover" onClick={() => set('custos.mo', p.custos.mo.filter((_, j) => j !== i))}>×</button></td>
+                    <td><button className="btn-remover" aria-label="Remover" onClick={() => set('custos.mo', p.custos.mo.filter((_, j) => j !== i))}>Remover</button></td>
                   </tr>
                 );
               })}
@@ -465,7 +493,7 @@ function PassoMO({ p, set, db, setAviso }) {
           <tbody>{h.linhas.map((l, i) => (
             <tr key={i}><td><Txt value={l.funcao} onChange={(v) => { const a = clone(h); a.linhas[i].funcao = v; set('histograma', a); }} /></td>
               {l.v.map((x, k) => <td key={k}><Num value={x} onChange={(v) => { const a = clone(h); a.linhas[i].v[k] = v; set('histograma', a); }} /></td>)}
-              <td><button className="icone" aria-label="Remover" onClick={() => set('histograma', { ...h, linhas: h.linhas.filter((_, j) => j !== i) })}>×</button></td></tr>
+              <td><button className="btn-remover" aria-label="Remover" onClick={() => set('histograma', { ...h, linhas: h.linhas.filter((_, j) => j !== i) })}>Remover</button></td></tr>
           ))}</tbody></table>
           <button className="link" onClick={() => set('histograma', { ...h, linhas: [...h.linhas, { funcao: '', v: Array(h.semanas).fill(0) }] })}>+ Função</button></div>
       </section>
@@ -475,7 +503,7 @@ function PassoMO({ p, set, db, setAviso }) {
           <tbody>{c.linhas.map((l, i) => (
             <tr key={i}><td><Txt value={l.atividade} onChange={(v) => { const a = clone(c); a.linhas[i].atividade = v; set('cronograma', a); }} /></td>
               {l.s.map((x, k) => <td key={k} style={{ textAlign: 'center' }}><button className={x ? 'celula on' : 'celula'} aria-label={`Semana ${k + 1}`} onClick={() => { const a = clone(c); a.linhas[i].s[k] = !x; set('cronograma', a); }}>{x ? 'X' : ''}</button></td>)}
-              <td><button className="icone" aria-label="Remover" onClick={() => set('cronograma', { ...c, linhas: c.linhas.filter((_, j) => j !== i) })}>×</button></td></tr>
+              <td><button className="btn-remover" aria-label="Remover" onClick={() => set('cronograma', { ...c, linhas: c.linhas.filter((_, j) => j !== i) })}>Remover</button></td></tr>
           ))}</tbody></table>
           <button className="link" onClick={() => set('cronograma', { ...c, linhas: [...c.linhas, { atividade: '', s: Array(c.semanas).fill(false) }] })}>+ Atividade</button></div>
       </section>

@@ -183,3 +183,18 @@ hr { border: none; border-top: 1px solid var(--linha); margin: 16px 0; }
 .visualizador-topo { display: flex; justify-content: space-between; align-items: center; padding: 8px 14px; background: var(--cinza); }
 .visualizador iframe { width: 100%; height: 820px; border: 0; display: block; background: #525659; }
 @media (max-width: 760px) { .pilha-curta { align-items: flex-start; } .visualizador iframe { height: 560px; } }
+
+/* ---- navegação mais intuitiva ---- */
+.passos button { position: relative; }
+.passos button.ok span { background: #2E7D45; color: #fff; }
+.passos button.ativo span { background: var(--amarelo); color: var(--preto); }
+.ponto-falta { position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #E07B00; }
+.btn-remover { background: #fff; border: 1px solid #D9A9A0; color: #8A1C0B; border-radius: 8px; min-height: 34px; padding: 0 10px; font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.btn-remover:hover { background: #FDE2DD; }
+.topo-direita { margin-left: auto; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; }
+.salvo { color: #BFE5C8; font-size: 13px; }
+.passos { margin-bottom: 8px; }
+.legenda-passos { display: flex; gap: 18px; flex-wrap: wrap; font-size: 12.5px; color: #4A4A4A; margin: 0 0 14px 4px; }
+.legenda-passos i { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; align-items: center; justify-content: center; font-style: normal; font-size: 10px; vertical-align: -3px; margin-right: 4px; }
+.leg-ok { background: #2E7D45; color: #fff; }
+.leg-falta { background: #E07B00; width: 9px !important; height: 9px !important; vertical-align: 0 !important; }
