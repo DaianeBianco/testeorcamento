@@ -87,10 +87,14 @@ function Confirma({ children, pergunta, onSim, className = 'btn', aria }) {
 
 function Ajuda({ titulo, children }) {
   return (
-    <div className="ajuda" role="note">
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
-      <div>{titulo && <strong className="ajuda-titulo">{titulo}</strong>}<div>{children}</div></div>
-    </div>
+    <details className="ajuda">
+      <summary>
+        <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+        <span className="ajuda-titulo">{titulo || 'Como funciona'}</span>
+        <span className="ajuda-acao"><span className="abrir">Ver explicação</span><span className="fechar">Fechar</span></span>
+      </summary>
+      <div className="ajuda-texto">{children}</div>
+    </details>
   );
 }
 const corDisc = { 'Mecânica': 'disc-m', 'Elétrica': 'disc-e', 'Incêndio': 'disc-i' };
