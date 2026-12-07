@@ -2,9 +2,30 @@ export const brl = (v) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'cur
 export const num2 = (v) => (Number(v) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 export const r2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
 
-export const numeroProposta = (p) => `TH-${p.seq}/${p.ano}`;
+export const DISCIPLINAS = ['Mecânica', 'Elétrica', 'Incêndio'];
+export const PREFIXO = { 'Mecânica': 'MEC', 'Elétrica': 'ELE', 'Incêndio': 'INC' };
+export const FORMATOS = {
+  porDisciplina: { nome: 'Contador separado por disciplina (padrão)', exemplo: 'MEC-001/2026 · ELE-001/2026 · INC-001/2026', explica: 'Cada disciplina tem o seu próprio contador. A primeira proposta de cada uma começa em 001.' },
+  unicaPrefixo: { nome: 'Contador único com prefixo da disciplina', exemplo: 'MEC-745/2026 · ELE-746/2026', explica: 'Um contador só para tudo (os números nunca se repetem entre disciplinas), com MEC, ELE ou INC na frente.' },
+  unica: { nome: 'Contador único sem prefixo', exemplo: 'TH-745/2026', explica: 'Um contador só e nenhuma indicação de disciplina no número.' },
+};
+// Gera o número de uma proposta nova e devolve também o config atualizado.
+export function gerarNumero(config, disciplina) {
+  const fmt = config.formatoNumero || 'porDisciplina';
+  const P = PREFIXO[disciplina] || 'MEC';
+  if (fmt === 'porDisciplina') {
+    const cont = { MEC: 0, ELE: 0, INC: 0, ...(config.contadores || {}) };
+    const seq = (Number(cont[P]) || 0) + 1;
+    return { seq, numero: `${P}-${String(seq).padStart(3, '0')}/${config.ano}`, config: { ...config, contadores: { ...cont, [P]: seq } } };
+  }
+  const seq = (Number(config.ultimoNumero) || 0) + 1;
+  const numero = fmt === 'unicaPrefixo' ? `${P}-${seq}/${config.ano}` : `TH-${seq}/${config.ano}`;
+  return { seq, numero, config: { ...config, ultimoNumero: seq } };
+}
+export const previaNumero = (config, disciplina) => gerarNumero(config, disciplina).numero;
+export const numeroProposta = (p) => p.numero || `TH-${p.seq}/${p.ano}`;
 export const nomeArquivo = (p, ext) =>
-  `TH-${p.seq}-${p.ano}_${p.rev}_${(p.dados.clienteCurto || p.dados.cliente || 'cliente').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40)}.${ext}`;
+  `${numeroProposta(p).replace(/\//g, '-')}_${p.rev}_${(p.dados.clienteCurto || p.dados.cliente || 'cliente').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40)}.${ext}`;
 
 export const fator = (bdi) => {
   const div = 1 - ((Number(bdi.risco) || 0) + (Number(bdi.lucro) || 0) + (Number(bdi.imp) || 0)) / 100;

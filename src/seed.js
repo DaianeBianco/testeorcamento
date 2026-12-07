@@ -63,9 +63,10 @@ export const condicoesPadrao = [
 ];
 
 export const propostaExemplo = {
-  id: 'p724',
-  seq: 724,
+  id: 'p-exemplo',
+  seq: 1,
   ano: 2026,
+  numero: 'MEC-001/2026',
   rev: 'R00',
   disciplina: 'Mecânica',
   dados: {
@@ -201,11 +202,27 @@ export const propostaExemplo = {
   criadaEm: '2026-12-07',
 };
 
-export function propostaEmBranco(disciplina, seq, ano, hojeISO) {
-  const mec = disciplina === 'Mecânica';
+const NORMAS_PADRAO = {
+  'Mecânica': [{ ref: 'NR-12', aplicacao: '' }, { ref: 'NR-35 e NR-06', aplicacao: 'Trabalho em altura e equipamentos de proteção individual' }],
+  'Elétrica': [{ ref: 'NR-10', aplicacao: 'Segurança em instalações e serviços em eletricidade' }, { ref: 'ABNT NBR 5410', aplicacao: 'Instalações elétricas de baixa tensão' }, { ref: 'NR-35 e NR-06', aplicacao: 'Trabalho em altura e equipamentos de proteção individual' }],
+  'Incêndio': [
+    { ref: 'Instruções Técnicas do Corpo de Bombeiros do estado', aplicacao: 'Exigências do Corpo de Bombeiros local (confirmar a IT aplicável)' },
+    { ref: 'ABNT NBR 13714', aplicacao: 'Sistemas de hidrantes e de mangotinhos' },
+    { ref: 'ABNT NBR 10897', aplicacao: 'Sistemas de chuveiros automáticos (sprinklers)' },
+    { ref: 'ABNT NBR 17240', aplicacao: 'Sistemas de detecção e alarme de incêndio' },
+    { ref: 'NR-23, NR-35 e NR-06', aplicacao: 'Proteção contra incêndios, trabalho em altura e EPI' },
+  ],
+};
+const SEGURANCA_PADRAO = {
+  'Mecânica': 'Equipe com treinamentos de NR-35 e NR-06 válidos e ASOs em dia.',
+  'Elétrica': 'Equipe com treinamentos de NR-10, NR-35 e NR-06 válidos e ASOs em dia.',
+  'Incêndio': 'Equipe com treinamentos de NR-35, NR-06 e NR-23 válidos e ASOs em dia.',
+};
+
+export function propostaEmBranco(disciplina, seq, ano, hojeISO, numero) {
   return {
     id: 'p' + seq + '-' + Date.now(),
-    seq, ano, rev: 'R00', disciplina,
+    seq, ano, numero, rev: 'R00', disciplina,
     dados: { cliente: '', clienteCurto: '', ac: '', contato: '', titulo: '', docRef: '', cidadeEmissao: 'Curitiba', dataEmissao: hojeISO, validadeDias: 30 },
     textos: {
       apresentacao: [
@@ -219,15 +236,13 @@ export function propostaEmBranco(disciplina, seq, ano, hojeISO) {
       respClienteTitulo: 'Responsabilidades do cliente',
     },
     escopo: [{ titulo: '', itens: [''] }],
-    normas: mec
-      ? [{ ref: 'NR-12', aplicacao: '' }, { ref: 'NR-35 e NR-06', aplicacao: 'Trabalho em altura e equipamentos de proteção individual' }]
-      : [{ ref: 'NR-10', aplicacao: 'Segurança em instalações e serviços em eletricidade' }, { ref: 'ABNT NBR 5410', aplicacao: 'Instalações elétricas de baixa tensão' }, { ref: 'NR-35 e NR-06', aplicacao: 'Trabalho em altura e equipamentos de proteção individual' }],
+    normas: (NORMAS_PADRAO[disciplina] || NORMAS_PADRAO['Mecânica']).map((n) => ({ ...n })),
     especificacoes: [],
     materiais: [],
     metodologia: [''],
     histograma: { semanas: 4, linhas: [{ funcao: 'Encarregado', v: [1, 1, 1, 1] }] },
     cronograma: { semanas: 4, linhas: [{ atividade: 'Mobilização', s: [true, false, false, false] }] },
-    seguranca: [mec ? 'Equipe com treinamentos de NR-35 e NR-06 válidos e ASOs em dia.' : 'Equipe com treinamentos de NR-10, NR-35 e NR-06 válidos e ASOs em dia.'],
+    seguranca: [SEGURANCA_PADRAO[disciplina] || SEGURANCA_PADRAO['Mecânica']],
     respCliente: [''],
     naoIncluidos: [''],
     custos: { st: [], inst: [], mo: [], op: [] },

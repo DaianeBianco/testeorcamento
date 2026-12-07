@@ -25,7 +25,7 @@ function tabela(widths, header, rows, total, aligns = []) {
   };
 }
 
-export async function gerarPDF(p) {
+async function montarDD(p) {
   const R = resumo(p);
   const [logo, grafico] = await Promise.all([dataURL('./logo-thunder.png'), dataURL('./capa-grafico.png')]);
   const c = [];
@@ -125,6 +125,13 @@ export async function gerarPDF(p) {
     }),
     content: c,
   };
-  const blob = await new Promise((res) => pdfMake.createPdf(dd).getBlob(res));
-  await salvarArquivo(nomeArquivo(p, 'pdf'), blob);
+  return dd;
+}
+
+export async function blobPDF(p) {
+  const dd = await montarDD(p);
+  return new Promise((res) => pdfMake.createPdf(dd).getBlob(res));
+}
+export async function gerarPDF(p) {
+  await salvarArquivo(nomeArquivo(p, 'pdf'), await blobPDF(p));
 }

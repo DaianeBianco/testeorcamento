@@ -1,12 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { propostaExemplo, propostaEmBranco, materiaisIniciais, funcoesIniciais, FAMILIAS, UNIDADES } from './seed.js';
+import { DISCIPLINAS, FORMATOS, gerarNumero, previaNumero } from './calc.js';
 import { brl, num2, resumo, numeroProposta, dataBR, hojeISO, proximaRev, textoValidade, situacaoCotacao, custoLinha, custoMO, hhMO, CATEGORIAS } from './calc.js';
 import { lerPlanilha, planejarImportacao, aplicarImportacao, exportarCadastro, baixarModeloPlanilha } from './excel.js';
 import { salvarArquivo } from './salvar.js';
 
-const CHAVE = 'thunder-propostas-exemplo-v1';
+const CHAVE = 'thunder-propostas-exemplo-v2';
 const inicial = () => ({
-  config: { ultimoNumero: 744, ano: 2026, validadeCotacao: 30 },
+  config: { ultimoNumero: 744, ano: 2026, validadeCotacao: 30, formatoNumero: 'porDisciplina', contadores: { MEC: 1, ELE: 0, INC: 0 } },
   propostas: [propostaExemplo],
   funcoes: funcoesIniciais,
   materiais: materiaisIniciais,
@@ -84,6 +85,39 @@ function Confirma({ children, pergunta, onSim, className = 'btn', aria }) {
   );
 }
 
+function Ajuda({ titulo, children }) {
+  return (
+    <div className="ajuda" role="note">
+      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="10" /><path d="M12 16v-4" /><path d="M12 8h.01" /></svg>
+      <div>{titulo && <strong className="ajuda-titulo">{titulo}</strong>}<div>{children}</div></div>
+    </div>
+  );
+}
+const corDisc = { 'Mecânica': 'disc-m', 'Elétrica': 'disc-e', 'Incêndio': 'disc-i' };
+const DiscTag = ({ d }) => <span className={'badge ' + (corDisc[d] || 'neutro')}>{d}</span>;
+const DESC_DISC = {
+  'Mecânica': 'Caldeiraria, estruturas, passarelas, NR-12. Já vem com NR-12, NR-35 e NR-06.',
+  'Elétrica': 'Instalações, painéis, cabeamento. Já vem com NR-10, NBR 5410, NR-35 e NR-06.',
+  'Incêndio': 'Hidrantes, sprinklers, detecção e alarme. Já vem com as NBR de incêndio e a IT do Corpo de Bombeiros.',
+};
+
+function BaixarSecao({ p, secoes, rotulo, setAviso }) {
+  const [ocupado, setOcupado] = useState('');
+  const run = async (tipo) => {
+    setOcupado(tipo);
+    try { const m = await import('./relatorios.js'); await (tipo === 'xlsx' ? m.exportarExcel(p, secoes) : m.exportarPDFPrecificacao(p, secoes)); }
+    catch (e) { console.error(e); setAviso && setAviso('Não foi possível gerar: ' + e.message); }
+    setOcupado('');
+  };
+  return (
+    <div className="baixar-secao">
+      <span>{rotulo}</span>
+      <button className="btn pequeno" disabled={!!ocupado} onClick={() => run('xlsx')}>{ocupado === 'xlsx' ? 'Gerando…' : 'Excel'}</button>
+      <button className="btn pequeno" disabled={!!ocupado} onClick={() => run('pdf')}>{ocupado === 'pdf' ? 'Gerando…' : 'PDF'}</button>
+    </div>
+  );
+}
+
 const Badge = ({ tipo, children }) => <span className={'badge ' + tipo}>{children}</span>;
 const corSit = { Vigente: 'ok', Vencendo: 'atencao', Vencida: 'erro', 'Sem cotação': 'neutro' };
 
@@ -108,7 +142,7 @@ export default function App() {
       </header>
       <nav className="abas-principais" aria-label="Seções">
         {[['propostas', 'Propostas'], ['funcoes', 'Banco de preços · Funções (HH)'], ['materiais', 'Materiais e cotações'], ['config', 'Configurações e backup']].map(([k, t]) => (
-          <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); if (k !== 'propostas') setAbertaId(null); }}>{t}</button>
+          <button key={k} className={aba === k ? 'ativa' : ''} onClick={() => { setAba(k); setAbertaId(null); }}>{t}</button>
         ))}
       </nav>
       {aviso && <div className="aviso" role="status">{aviso}</div>}
@@ -128,26 +162,33 @@ function ListaPropostas({ db, setDb, abrir, setAviso }) {
   const [disc, setDisc] = useState('Mecânica');
   const [base, setBase] = useState('branco');
   const [filtro, setFiltro] = useState('Todas');
-  const prox = db.config.ultimoNumero + 1;
+  const fmt = FORMATOS[db.config.formatoNumero || 'porDisciplina'];
   const criar = () => {
+    const g = gerarNumero(db.config, disc);
     let p;
-    if (base === 'branco') p = propostaEmBranco(disc, prox, db.config.ano, hojeISO());
+    if (base === 'branco') p = propostaEmBranco(disc, g.seq, db.config.ano, hojeISO(), g.numero);
     else {
       const o = clone(db.propostas.find((x) => x.id === base));
-      p = { ...o, id: 'p' + prox + '-' + Date.now(), seq: prox, ano: db.config.ano, rev: 'R00', disciplina: disc, revisoes: [], criadaEm: hojeISO() };
+      p = { ...o, id: 'p' + g.seq + '-' + Date.now(), seq: g.seq, numero: g.numero, ano: db.config.ano, rev: 'R00', disciplina: disc, revisoes: [], criadaEm: hojeISO() };
       p.dados.dataEmissao = hojeISO();
     }
-    setDb((d) => ({ ...d, config: { ...d.config, ultimoNumero: prox }, propostas: [p, ...d.propostas] }));
+    setDb((d) => ({ ...d, config: g.config, propostas: [p, ...d.propostas] }));
     setAviso(`Proposta ${numeroProposta(p)} criada.`);
     abrir(p.id);
   };
   const lista = db.propostas.filter((p) => filtro === 'Todas' || p.disciplina === filtro);
   return (
+    <div className="pilha">
+    <section className="como-funciona">
+      <div className="passo-guia"><span>1</span><div><strong>Crie a proposta</strong><p>Escolha a disciplina ao lado. O número sai pronto na hora.</p></div></div>
+      <div className="passo-guia"><span>2</span><div><strong>Preencha as etapas</strong><p>Dados, escopo, materiais, mão de obra, preço e condições. Tudo salva sozinho.</p></div></div>
+      <div className="passo-guia"><span>3</span><div><strong>Gere o Word e o PDF</strong><p>Na última etapa. Mudou algo depois de enviar? Gere uma revisão (R01, R02…).</p></div></div>
+    </section>
     <div className="grade-2">
       <section className="card">
         <div className="card-topo">
           <h2>Propostas</h2>
-          <div className="pills">{['Todas', 'Mecânica', 'Elétrica'].map((f) => <button key={f} className={filtro === f ? 'pill on' : 'pill'} onClick={() => setFiltro(f)}>{f}</button>)}</div>
+          <div className="pills">{['Todas', ...DISCIPLINAS].map((f) => <button key={f} className={filtro === f ? 'pill on' : 'pill'} onClick={() => setFiltro(f)}>{f}</button>)}</div>
         </div>
         <div className="tabela-box">
           <table className="tabela">
@@ -157,7 +198,7 @@ function ListaPropostas({ db, setDb, abrir, setAviso }) {
                 <tr key={p.id}>
                   <td className="forte">{numeroProposta(p)}</td>
                   <td>{p.dados.titulo || p.dados.cliente || <em className="suave">sem título</em>}</td>
-                  <td>{p.disciplina}</td><td>{p.rev}</td>
+                  <td><DiscTag d={p.disciplina} /></td><td>{p.rev}</td>
                   <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{brl(resumo(p).total)}</td>
                   <td>{dataBR(p.dados.dataEmissao)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
@@ -173,24 +214,36 @@ function ListaPropostas({ db, setDb, abrir, setAviso }) {
       </section>
       <aside className="card destaque">
         <h2>Nova proposta</h2>
-        <div className="rotulo">Disciplina</div>
-        <div className="pills">{['Mecânica', 'Elétrica'].map((d) => <button key={d} className={disc === d ? 'pill on' : 'pill'} onClick={() => setDisc(d)}>{d}</button>)}</div>
+        <div className="rotulo">1. Escolha a disciplina</div>
+        <div className="pills">{DISCIPLINAS.map((d) => <button key={d} className={disc === d ? 'pill on' : 'pill'} onClick={() => setDisc(d)}>{d}</button>)}</div>
+        <p className="suave pequeno" style={{ margin: 0 }}>{DESC_DISC[disc]}</p>
+        <div className="rotulo">2. Escolha o ponto de partida</div>
         <Campo label="Começar a partir de">
           <select value={base} onChange={(e) => setBase(e.target.value)}>
             <option value="branco">Modelo em branco ({disc})</option>
             {db.propostas.map((p) => <option key={p.id} value={p.id}>Duplicar {numeroProposta(p)} {p.rev} – {p.dados.clienteCurto || p.dados.cliente}</option>)}
           </select>
         </Campo>
-        <div className="numero-box"><div>Número que será criado</div><strong>TH-{prox}/{db.config.ano} · R00</strong></div>
+        <div className="numero-box"><div>3. Número que será criado ao clicar em “Criar proposta”</div><strong>{previaNumero(db.config, disc)} · R00</strong><div>Formato: {fmt.nome}</div></div>
         <button className="btn amarelo largo" onClick={criar}>Criar proposta</button>
-        <p className="suave pequeno">O número é reservado ao criar e nunca se repete. Para mudar a sequência, use Configurações.</p>
+        <Ajuda titulo="De onde vem o número?">O app guarda o último número usado e soma 1 a cada proposta criada. O número nunca se repete, mesmo que a proposta seja excluída. Cada disciplina tem o seu prefixo: <strong>MEC</strong> (mecânica), <strong>ELE</strong> (elétrica) e <strong>INC</strong> (incêndio). O formato pode ser trocado em <strong>Configurações e backup</strong>.</Ajuda>
       </aside>
+    </div>
     </div>
   );
 }
 
 /* ---------- editor ---------- */
 const PASSOS = ['Dados', 'Escopo técnico', 'Materiais', 'Mão de obra e prazos', 'Precificação', 'Condições e aceite', 'Gerar Word / PDF'];
+const AJUDA_PASSO = [
+  ['Quem é o cliente e qual é o documento de referência', 'Esses campos vão para a capa da proposta. A validade é calculada sozinha a partir da data de emissão.'],
+  ['O texto técnico da proposta', 'Cada bloco desta etapa vira uma seção do Word: apresentação, objeto (1), escopo (2), normas (3), especificações (4), metodologia, segurança, premissas e garantia. Blocos vazios não aparecem no documento.'],
+  ['Os materiais e o custo deles', 'Busque pelo código ou pelo nome no cadastro de materiais: o preço vem junto. A soma vira o custo de materiais (item 2 da proposta comercial). Desmarque “Sai no item 5” para um material entrar no custo sem aparecer na tabela do documento.'],
+  ['Quem trabalha, por quanto tempo e quanto custa', 'Escolha a função e o R$/HH vem do banco de preços; o custo é quantidade × dias × horas por dia × R$/HH. O histograma (7) e o cronograma (8) aparecem no documento.'],
+  ['Como o custo vira preço de venda', 'Preencha os demais custos e os percentuais. O app divide o custo por (1 − risco − lucro − impostos), igual à planilha. Embaixo você vê exatamente como o item 12 vai sair no documento.'],
+  ['Condições comerciais e quem assina', 'Prazo, pagamento, faturamento e as demais condições. A validade é escrita sozinha. O assinante aparece no aceite (item 14).'],
+  ['Conferir e baixar os arquivos', 'Confira o checklist e baixe o Word e o PDF. Se precisar mudar algo depois de enviar ao cliente, clique em “Gerar revisão”: a versão atual fica guardada e a nova recebe R01, R02…'],
+];
 
 function Editor({ p, db, setDb, upd, voltar, setAviso }) {
   const [passo, setPasso] = useState(0);
@@ -210,11 +263,12 @@ function Editor({ p, db, setDb, upd, voltar, setAviso }) {
         {PASSOS.map((t, i) => <button key={t} className={i === passo ? 'ativo' : i < passo ? 'feito' : ''} onClick={() => setPasso(i)}><span>{i + 1}</span>{t}</button>)}
       </nav>
       <div className="passo-corpo">
+        <Ajuda titulo={`Etapa ${passo + 1} · ${AJUDA_PASSO[passo][0]}`}>{AJUDA_PASSO[passo][1]}</Ajuda>
         {passo === 0 && <PassoDados p={p} set={set} />}
         {passo === 1 && <PassoEscopo p={p} set={set} />}
-        {passo === 2 && <PassoMateriais p={p} set={set} db={db} />}
-        {passo === 3 && <PassoMO p={p} set={set} db={db} />}
-        {passo === 4 && <PassoPreco p={p} set={set} R={R} />}
+        {passo === 2 && <PassoMateriais p={p} set={set} db={db} setAviso={setAviso} />}
+        {passo === 3 && <PassoMO p={p} set={set} db={db} setAviso={setAviso} />}
+        {passo === 4 && <PassoPreco p={p} set={set} R={R} setAviso={setAviso} />}
         {passo === 5 && <PassoCondicoes p={p} set={set} />}
         {passo === 6 && <PassoGerar p={p} upd={upd} R={R} db={db} setAviso={setAviso} />}
       </div>
@@ -242,9 +296,10 @@ function PassoDados({ p, set }) {
         <Campo label="Cidade de emissão" largura="200px"><Txt value={d.cidadeEmissao} onChange={(v) => set('dados.cidadeEmissao', v)} /></Campo>
         <Campo label="Data de emissão" largura="180px"><input type="date" value={d.dataEmissao} onChange={(e) => set('dados.dataEmissao', e.target.value)} /></Campo>
         <Campo label="Validade (dias corridos)" largura="160px"><Num value={d.validadeDias} onChange={(v) => set('dados.validadeDias', v)} /></Campo>
-        <Campo label="Disciplina" largura="180px"><select value={p.disciplina} onChange={(e) => set('disciplina', e.target.value)}><option>Mecânica</option><option>Elétrica</option></select></Campo>
+        <Campo label="Disciplina" largura="180px"><select value={p.disciplina} onChange={(e) => set('disciplina', e.target.value)}>{DISCIPLINAS.map((d) => <option key={d}>{d}</option>)}</select></Campo>
       </div>
       <p className="suave">Validade que vai sair na proposta: {textoValidade(p)}</p>
+      <p className="suave pequeno">Número da proposta: <strong>{numeroProposta(p)}</strong>. Ele foi definido na criação e não muda se você trocar a disciplina aqui.</p>
     </section>
   );
 }
@@ -294,7 +349,7 @@ function PassoEscopo({ p, set }) {
   );
 }
 
-function PassoMateriais({ p, set, db }) {
+function PassoMateriais({ p, set, db, setAviso }) {
   const [busca, setBusca] = useState('');
   const achados = busca.trim().length < 2 ? [] : db.materiais.filter((m) => (m.codigo + ' ' + m.desc).toLowerCase().includes(busca.toLowerCase())).slice(0, 8);
   const total = p.materiais.reduce((a, l) => a + custoLinha(l), 0);
@@ -303,7 +358,7 @@ function PassoMateriais({ p, set, db }) {
   return (
     <div className="pilha">
       <section className="card">
-        <h2>5 · Materiais da proposta</h2>
+        <div className="card-topo"><h2>5 · Materiais da proposta</h2><BaixarSecao p={p} secoes={['materiais']} rotulo="Baixar lista de materiais com custos:" setAviso={setAviso} /></div>
         <Campo label="Texto antes da tabela"><Txt value={p.textos.materiaisIntro} onChange={(v) => set('textos.materiaisIntro', v)} /></Campo>
         <div className="busca">
           <Campo label="Buscar no cadastro de materiais (código ou descrição)"><Txt value={busca} onChange={setBusca} placeholder="ex.: viga, TUB-0001" /></Campo>
@@ -352,7 +407,7 @@ function PassoMateriais({ p, set, db }) {
   );
 }
 
-function PassoMO({ p, set, db }) {
+function PassoMO({ p, set, db, setAviso }) {
   const h = p.histograma, c = p.cronograma;
   const setSemanas = (obj, k, nsem, fill) => set(k, { ...obj, semanas: nsem, linhas: obj.linhas.map((l) => { const arr = [...(l.v || l.s)]; while (arr.length < nsem) arr.push(fill); arr.length = nsem; return l.v ? { ...l, v: arr } : { ...l, s: arr }; }) });
   const total = p.custos.mo.reduce((a, l) => a + custoMO(l), 0);
@@ -360,7 +415,7 @@ function PassoMO({ p, set, db }) {
   return (
     <div className="pilha">
       <section className="card">
-        <h2>Custo de mão de obra</h2>
+        <div className="card-topo"><h2>Custo de mão de obra</h2><BaixarSecao p={p} secoes={['mo']} rotulo="Baixar mão de obra detalhada:" setAviso={setAviso} /></div>
         <p className="suave">Escolha a função do banco de preços (o valor da hora vem automaticamente) ou use “valor fechado” quando o custo vier de outra planilha.</p>
         <div className="tabela-box">
           <table className="tabela">
@@ -417,11 +472,21 @@ function PassoMO({ p, set, db }) {
   );
 }
 
-function PassoPreco({ p, set, R }) {
+function PassoPreco({ p, set, R, setAviso }) {
   const cols = [{ k: 'desc', t: 'Descrição', area: true }, { k: 'un', t: 'Un.', w: 80 }, { k: 'qtd', t: 'Qtd.', w: 90, num: true }, { k: 'unit', t: 'Custo unit.', w: 120, num: true }, { k: 'tot', t: 'Custo total', w: 130, num: true, calc: (l) => brl(custoLinha(l)) }];
   const novo = () => ({ desc: '', un: 'vb', qtd: 1, unit: 0 });
   return (
     <div className="pilha">
+      <section className="card baixar-destaque">
+        <div><strong>Precificação detalhada (documento interno)</strong><p className="suave pequeno">Cada parte separada ou tudo junto, em Excel ou PDF. Contém custos: não envie ao cliente.</p></div>
+        <div className="pilha-curta">
+          <BaixarSecao p={p} secoes={['materiais']} rotulo="Materiais" setAviso={setAviso} />
+          <BaixarSecao p={p} secoes={['mo']} rotulo="Mão de obra" setAviso={setAviso} />
+          <BaixarSecao p={p} secoes={['custos']} rotulo="Serviços, instalações e operacional" setAviso={setAviso} />
+          <BaixarSecao p={p} secoes={['resumo']} rotulo="Resumo e preço de venda" setAviso={setAviso} />
+          <BaixarSecao p={p} secoes={['resumo', 'materiais', 'mo', 'custos']} rotulo="Precificação completa" setAviso={setAviso} />
+        </div>
+      </section>
       <section className="card">
         <h2>Formação do preço de venda</h2>
         <div className="linha-campos">
@@ -484,6 +549,14 @@ function PassoCondicoes({ p, set }) {
 
 function PassoGerar({ p, upd, R, db, setAviso }) {
   const [gerando, setGerando] = useState('');
+  const [urlPdf, setUrlPdf] = useState('');
+  useEffect(() => () => { if (urlPdf) URL.revokeObjectURL(urlPdf); }, [urlPdf]);
+  const visualizar = async () => {
+    setGerando('ver');
+    try { const { blobPDF } = await import('./pdf.js'); const b = await blobPDF(p); setUrlPdf(URL.createObjectURL(b)); }
+    catch (e) { console.error(e); setAviso('Erro ao montar a visualização: ' + e.message); }
+    setGerando('');
+  };
   const run = async (tipo, alvo) => {
     setGerando(tipo);
     try { if (tipo === 'word') { const { gerarWord } = await import('./docx.js'); await gerarWord(alvo); } else { const { gerarPDF } = await import('./pdf.js'); await gerarPDF(alvo); } } catch (e) { console.error(e); setAviso('Erro ao gerar: ' + e.message); }
@@ -512,10 +585,19 @@ function PassoGerar({ p, upd, R, db, setAviso }) {
         <h2>Gerar documento</h2>
         <p>Arquivo: <strong>{numeroProposta(p)} {p.rev}</strong> · preço global <strong>{brl(R.total)}</strong></p>
         <div className="acoes-linha">
+          <button className="btn grande" disabled={!!gerando} onClick={visualizar}>{gerando === 'ver' ? 'Montando…' : urlPdf ? 'Atualizar visualização' : 'Visualizar PDF'}</button>
           <button className="btn escuro grande" disabled={!!gerando} onClick={() => run('word', p)}>{gerando === 'word' ? 'Gerando…' : 'Baixar Word (.docx)'}</button>
           <button className="btn amarelo grande" disabled={!!gerando} onClick={() => run('pdf', p)}>{gerando === 'pdf' ? 'Gerando…' : 'Baixar PDF'}</button>
         </div>
         <p className="suave pequeno">O Word usa o modelo de proposta da Thunder (capa, cabeçalho, rodapé e estilos). O PDF é gerado direto no navegador com o mesmo conteúdo; para um PDF idêntico ao Word, abra o .docx e use “Salvar como PDF”.</p>
+        {urlPdf && (
+          <div className="visualizador">
+            <div className="visualizador-topo"><strong>Visualização do PDF</strong><button className="link" onClick={() => setUrlPdf('')}>Fechar</button></div>
+            <iframe title="Visualização da proposta em PDF" src={urlPdf} />
+          </div>
+        )}
+        <h3>Precificação detalhada (interna)</h3>
+        <BaixarSecao p={p} secoes={['resumo', 'materiais', 'mo', 'custos']} rotulo="Planilha completa com custos:" setAviso={setAviso} />
         <h3>Checklist antes de emitir</h3>
         <ul className="checklist">{checks.map(([t, ok]) => <li key={t} className={ok ? 'ok' : 'nok'}><span>{ok ? '✓' : '!'}</span>{t}</li>)}</ul>
       </section>
@@ -550,7 +632,7 @@ function Funcoes({ db, setDb }) {
     <div className="grade-2">
       <section className="card">
         <h2>Funções e valor da hora (custo)</h2>
-        <TabelaEditavel colunas={[{ k: 'nome', t: 'Função' }, { k: 'disciplina', t: 'Disciplina', w: 140, opcoes: ['Mecânica', 'Elétrica', 'Geral'] }, { k: 'valorHH', t: 'R$/HH', w: 120, num: true }, { k: 'fonte', t: 'Fonte', w: 220 }]}
+        <TabelaEditavel colunas={[{ k: 'nome', t: 'Função' }, { k: 'disciplina', t: 'Disciplina', w: 140, opcoes: [...DISCIPLINAS, 'Geral'] }, { k: 'valorHH', t: 'R$/HH', w: 120, num: true }, { k: 'fonte', t: 'Fonte', w: 220 }]}
           linhas={db.funcoes} onChange={setF} />
         <p className="suave pequeno">Alterar um valor aqui não muda propostas já criadas. Dentro da proposta, use “Atualizar R$/HH com o banco de preços”.</p>
       </section>
@@ -558,7 +640,7 @@ function Funcoes({ db, setDb }) {
         <h2>Inserir nova função</h2>
         <Campo label="Função"><Txt value={nova.nome} onChange={(v) => setNova({ ...nova, nome: v })} placeholder="ex.: Caldeireiro / montador" /></Campo>
         <div className="rotulo">Disciplina</div>
-        <div className="pills">{['Mecânica', 'Elétrica', 'Geral'].map((d) => <button key={d} className={nova.disciplina === d ? 'pill on' : 'pill'} onClick={() => setNova({ ...nova, disciplina: d })}>{d}</button>)}</div>
+        <div className="pills">{[...DISCIPLINAS, 'Geral'].map((d) => <button key={d} className={nova.disciplina === d ? 'pill on' : 'pill'} onClick={() => setNova({ ...nova, disciplina: d })}>{d}</button>)}</div>
         <Campo label="Valor da hora (R$/HH, custo)"><Num value={nova.valorHH} onChange={(v) => setNova({ ...nova, valorHH: v })} /></Campo>
         <button className="btn amarelo largo" onClick={add} disabled={!nova.nome.trim() || nova.valorHH === ''}>Adicionar à tabela</button>
       </aside>
@@ -714,6 +796,8 @@ function Materiais({ db, setDb, setAviso }) {
 /* ---------- configurações ---------- */
 function Config({ db, setDb, setAviso }) {
   const ref = useRef(null);
+  const cfg = db.config;
+  const setCfg = (patch) => setDb((d) => ({ ...d, config: { ...d.config, ...patch } }));
   const baixar = () => {
     salvarArquivo(`backup-thunder-propostas-${hojeISO()}.json`, JSON.stringify(db, null, 2)).catch((e) => setAviso('Não foi possível baixar: ' + e.message));
   };
@@ -724,12 +808,30 @@ function Config({ db, setDb, setAviso }) {
   return (
     <div className="grade-2">
       <section className="card">
-        <h2>Numeração</h2>
-        <div className="linha-campos">
-          <Campo label="Último número usado" largura="200px"><Num value={db.config.ultimoNumero} onChange={(v) => setDb((d) => ({ ...d, config: { ...d.config, ultimoNumero: Number(v) || 0 } }))} /></Campo>
-          <Campo label="Ano" largura="140px"><Num value={db.config.ano} onChange={(v) => setDb((d) => ({ ...d, config: { ...d.config, ano: Number(v) || d.config.ano } }))} /></Campo>
+        <h2>Numeração das propostas</h2>
+        <Ajuda titulo="Como o número é gerado">Quando alguém clica em “Criar proposta”, o app pega o contador abaixo, soma 1 e grava o número na proposta. Depois disso o número daquela proposta não muda mais, mesmo que você troque o formato aqui.</Ajuda>
+        <div className="rotulo">1. Escolha o formato</div>
+        <div className="formatos">
+          {Object.entries(FORMATOS).map(([k, f]) => (
+            <label key={k} className={'formato' + ((cfg.formatoNumero || 'porDisciplina') === k ? ' on' : '')}>
+              <input type="radio" name="formato" checked={(cfg.formatoNumero || 'porDisciplina') === k} onChange={() => setCfg({ formatoNumero: k })} />
+              <span><strong>{f.nome}</strong><code>{f.exemplo}</code><small>{f.explica}</small></span>
+            </label>
+          ))}
         </div>
-        <p>Próxima proposta: <strong>TH-{db.config.ultimoNumero + 1}/{db.config.ano}</strong></p>
+        <div className="rotulo">2. Ajuste o contador</div>
+        <div className="linha-campos">
+          {(cfg.formatoNumero || 'porDisciplina') === 'porDisciplina'
+            ? [['MEC', 'Mecânica'], ['ELE', 'Elétrica'], ['INC', 'Incêndio']].map(([L, nome]) => (
+              <Campo key={L} label={`Último número ${L} (${nome})`} largura="190px"><Num value={(cfg.contadores || {})[L] || 0} onChange={(v) => setCfg({ contadores: { MEC: 0, ELE: 0, INC: 0, ...(cfg.contadores || {}), [L]: Number(v) || 0 } })} /></Campo>
+            ))
+            : <Campo label="Último número usado (todas as disciplinas)" largura="280px"><Num value={cfg.ultimoNumero} onChange={(v) => setCfg({ ultimoNumero: Number(v) || 0 })} /></Campo>}
+          <Campo label="Ano" largura="120px"><Num value={cfg.ano} onChange={(v) => setCfg({ ano: Number(v) || cfg.ano })} /></Campo>
+        </div>
+        <div className="rotulo">3. Confira como ficam as próximas</div>
+        <div className="previas-numero">
+          {DISCIPLINAS.map((d) => <div key={d}><DiscTag d={d} /><strong>{previaNumero(cfg, d)}</strong></div>)}
+        </div>
       </section>
       <aside className="card">
         <h2>Backup dos dados</h2>
