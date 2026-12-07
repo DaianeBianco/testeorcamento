@@ -17,3 +17,5 @@ npm run dev
 ```
 
 Publicação no Vercel: framework **Vite**, comando `npm run build`, pasta `dist`.
+
+Guia para a equipe do Thunder Report: [INTEGRACAO.md](INTEGRACAO.md)
