@@ -217,13 +217,24 @@ function ListaPropostas({ db, setDb, abrir, setAviso }) {
         <div className="rotulo">1. Escolha a disciplina</div>
         <div className="pills">{DISCIPLINAS.map((d) => <button key={d} className={disc === d ? 'pill on' : 'pill'} onClick={() => setDisc(d)}>{d}</button>)}</div>
         <p className="suave pequeno" style={{ margin: 0 }}>{DESC_DISC[disc]}</p>
-        <div className="rotulo">2. Escolha o ponto de partida</div>
-        <Campo label="Começar a partir de">
-          <select value={base} onChange={(e) => setBase(e.target.value)}>
-            <option value="branco">Modelo em branco ({disc})</option>
-            {db.propostas.map((p) => <option key={p.id} value={p.id}>Duplicar {numeroProposta(p)} {p.rev} – {p.dados.clienteCurto || p.dados.cliente}</option>)}
-          </select>
-        </Campo>
+        <div className="rotulo">2. Como você quer começar?</div>
+        <div className="formatos">
+          <label className={'formato' + (base === 'branco' ? ' on' : '')}>
+            <input type="radio" name="partida" checked={base === 'branco'} onChange={() => setBase('branco')} />
+            <span><strong>Proposta nova, do zero</strong><small>Vem só com o modelo de {disc}: textos institucionais, normas da disciplina, condições comerciais padrão e BDI 12% / 20% / 21%. Escopo, materiais e custos ficam em branco.</small></span>
+          </label>
+          <label className={'formato' + (base !== 'branco' ? ' on' : '')}>
+            <input type="radio" name="partida" checked={base !== 'branco'} onChange={() => setBase(db.propostas[0] ? db.propostas[0].id : 'branco')} disabled={!db.propostas.length} />
+            <span><strong>Copiar uma proposta que já existe</strong><small>Para um serviço parecido com outro já orçado. Copia escopo, normas, materiais, mão de obra, custos e condições. Recebe número novo, revisão R00 e data de hoje; o histórico de revisões não é copiado.</small></span>
+          </label>
+        </div>
+        {base !== 'branco' && (
+          <Campo label="Qual proposta copiar?">
+            <select value={base} onChange={(e) => setBase(e.target.value)}>
+              {db.propostas.map((p) => <option key={p.id} value={p.id}>{numeroProposta(p)} {p.rev} – {p.dados.clienteCurto || p.dados.cliente || 'sem cliente'} ({p.disciplina})</option>)}
+            </select>
+          </Campo>
+        )}
         <div className="numero-box"><div>3. Número que será criado ao clicar em “Criar proposta”</div><strong>{previaNumero(db.config, disc)} · R00</strong><div>Formato: {fmt.nome}</div></div>
         <button className="btn amarelo largo" onClick={criar}>Criar proposta</button>
         <Ajuda titulo="De onde vem o número?">O app guarda o último número usado e soma 1 a cada proposta criada. O número nunca se repete, mesmo que a proposta seja excluída. Cada disciplina tem o seu prefixo: <strong>MEC</strong> (mecânica), <strong>ELE</strong> (elétrica) e <strong>INC</strong> (incêndio). O formato pode ser trocado em <strong>Configurações e backup</strong>.</Ajuda>

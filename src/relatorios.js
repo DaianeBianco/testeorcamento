@@ -1,5 +1,4 @@
 // Relatórios internos de precificação (Excel e PDF), por seção ou completos.
-import * as XLSX from 'xlsx';
 import { salvarArquivo } from './salvar.js';
 import { resumo, custoLinha, custoMO, hhMO, numeroProposta, CATEGORIAS, dataBR, r2 } from './calc.js';
 
@@ -50,7 +49,7 @@ function tabelasDe(p, secao) {
       cab: ['Parâmetro', 'Valor'],
       num: [1],
       linhas: [['Risco + despesas ADM (%)', Number(p.bdi.risco) || 0], ['Lucro (%)', Number(p.bdi.lucro) || 0], ['Impostos (%)', Number(p.bdi.imp) || 0],
-        ['Divisor (1 − soma)', Math.round(R.divisor * 10000) / 10000], ['Fator de venda', Math.round(R.fator * 10000) / 10000]],
+        ['Divisor (1 − soma)', R.divisor.toFixed(4).replace('.', ',')], ['Fator de venda (1 ÷ divisor)', R.fator.toFixed(4).replace('.', ',')]],
     },
     {
       titulo: 'Resumo por categoria',
@@ -61,10 +60,10 @@ function tabelasDe(p, secao) {
     },
     {
       titulo: 'Proposta comercial (item 12)',
-      cab: ['Item', 'Descrição', 'Valor (R$)'],
-      num: [2],
-      linhas: p.itensComerciais.map((d, i) => [i + 1, d, R.itens[i]]),
-      total: ['', 'PREÇO GLOBAL (impostos inclusos)', R.total],
+      cab: ['Item e descrição', 'Valor (R$)'],
+      num: [1],
+      linhas: p.itensComerciais.map((d, i) => [`${i + 1} – ${d}`, R.itens[i]]),
+      total: ['PREÇO GLOBAL (impostos inclusos)', R.total],
     },
   ];
 }
@@ -78,25 +77,49 @@ const cabecalho = (p) => [
 
 const nomeBase = (p, secoes) => `${numeroProposta(p).replace(/\//g, '-')}_${p.rev}_precificacao_${secoes.length > 1 ? 'completa' : secoes[0]}`;
 
+async function logoBase64() {
+  const b = await (await fetch('./logo-thunder.png')).blob();
+  return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(b); });
+}
+
 export async function exportarExcel(p, secoes) {
-  const wb = XLSX.utils.book_new();
+  const { default: ExcelJS } = await import('exceljs');
+  const wb = new ExcelJS.Workbook();
+  wb.creator = 'Thunder Soluções Industriais';
+  const logoId = wb.addImage({ base64: await logoBase64(), extension: 'png' });
+  const PRETO = 'FF141414', CINZA = 'FFF3F3F3', CREME = 'FFFFF2CC', BORDA = { style: 'thin', color: { argb: 'FFD9D9D9' } };
+  const borda = { top: BORDA, left: BORDA, bottom: BORDA, right: BORDA };
+  const [l1, l2, l3, l4] = cabecalho(p);
   secoes.forEach((sec) => {
-    const aoa = cabecalho(p).map((t) => [t]);
-    aoa.push([]);
+    const ws = wb.addWorksheet(SECOES[sec].slice(0, 31), { views: [{ showGridLines: false }], pageSetup: { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0, paperSize: 9 } });
+    ws.columns = (sec === 'materiais' ? [12, 60, 8, 10, 16, 18, 14] : [60, 16, 14, 18, 18, 18, 16]).map((width) => ({ width }));
+    ws.addImage(logoId, { tl: { col: 0, row: 0 }, ext: { width: 200, height: 45 } });
+    ws.getRow(1).height = 22; ws.getRow(2).height = 22;
+    ws.getCell('C1').value = l1; ws.getCell('C1').font = { bold: true, color: { argb: 'FF8A1C0B' }, size: 9 };
+    ws.getCell('C2').value = l2; ws.getCell('C2').font = { bold: true, size: 13 };
+    ws.getCell('C3').value = l3; ws.getCell('C3').font = { size: 10, color: { argb: 'FF404040' } };
+    ws.getCell('C4').value = l4; ws.getCell('C4').font = { size: 9, color: { argb: 'FF595959' } };
+    ws.getCell('A5').value = SECOES[sec]; ws.getCell('A5').font = { bold: true, size: 14 };
+    ws.getRow(5).height = 24;
+    let r = 7;
     tabelasDe(p, sec).forEach((t) => {
-      aoa.push([t.titulo]);
-      aoa.push(t.cab);
-      t.linhas.forEach((l) => aoa.push(l));
-      if (t.total) aoa.push(t.total);
-      aoa.push([]);
+      ws.getCell(r, 1).value = t.titulo; ws.getCell(r, 1).font = { bold: true, size: 11 }; r += 1;
+      const cab = ws.getRow(r);
+      t.cab.forEach((h, i) => { const c = cab.getCell(i + 1); c.value = h; c.font = { bold: true, color: { argb: 'FFFFFFFF' } }; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: PRETO } }; c.border = borda; c.alignment = { vertical: 'middle', horizontal: t.num.includes(i) ? 'right' : 'left', wrapText: true }; });
+      cab.height = 32; r += 1;
+      const linha = (vals, fill, bold) => {
+        const row = ws.getRow(r);
+        vals.forEach((v, i) => { const c = row.getCell(i + 1); c.value = v === '' ? null : v; c.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: fill } }; c.border = borda; c.font = { bold: !!bold };
+          c.alignment = { vertical: 'top', horizontal: t.num.includes(i) ? 'right' : 'left', wrapText: true }; if (typeof v === 'number' && t.num.includes(i)) c.numFmt = '#,##0.00'; });
+        r += 1;
+      };
+      t.linhas.forEach((l) => linha(l, CINZA));
+      if (t.total) linha(t.total, CREME, true);
+      r += 1;
     });
-    const ws = XLSX.utils.aoa_to_sheet(aoa);
-    ws['!cols'] = [{ wch: 48 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 18 }, { wch: 18 }, { wch: 14 }];
-    Object.keys(ws).forEach((k) => { if (k[0] !== '!' && typeof ws[k].v === 'number') ws[k].z = '#,##0.00'; });
-    XLSX.utils.book_append_sheet(wb, ws, SECOES[sec].slice(0, 31));
   });
-  const out = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
-  await salvarArquivo(nomeBase(p, secoes) + '.xlsx', new Blob([out]));
+  const buf = await wb.xlsx.writeBuffer();
+  await salvarArquivo(nomeBase(p, secoes) + '.xlsx', new Blob([buf]));
 }
 
 const fmt = (v, isNum) => (isNum && typeof v === 'number' ? v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(v ?? ''));
@@ -105,25 +128,28 @@ export async function exportarPDFPrecificacao(p, secoes) {
   const [{ default: pdfMake }, { default: pdfFonts }] = await Promise.all([import('pdfmake/build/pdfmake'), import('pdfmake/build/vfs_fonts')]);
   pdfMake.vfs = pdfFonts && pdfFonts.pdfMake ? pdfFonts.pdfMake.vfs : pdfFonts;
   const [l1, l2, l3, l4] = cabecalho(p);
+  const logo = await logoBase64();
   const content = [
-    { text: l1, fontSize: 9, bold: true, color: '#8A1C0B' },
+    { columns: [{ image: logo, width: 150 }, { text: l1, fontSize: 9, bold: true, color: '#8A1C0B', alignment: 'right', margin: [0, 10, 0, 0] }] },
+    { canvas: [{ type: 'rect', x: 0, y: 0, w: 60, h: 3, color: '#FFC22F' }], margin: [0, 8, 0, 6] },
     { text: l2, fontSize: 14, bold: true, margin: [0, 4, 0, 0] },
     { text: l3, fontSize: 10, color: '#404040' },
     { text: l4, fontSize: 8.5, color: '#595959', margin: [0, 0, 0, 10] },
   ];
-  secoes.forEach((sec) => {
-    content.push({ text: SECOES[sec], fontSize: 13, bold: true, margin: [0, 10, 0, 4] });
+  secoes.forEach((sec, si) => {
+    content.push({ text: SECOES[sec], fontSize: 13, bold: true, margin: [0, 10, 0, 4], pageBreak: si > 0 ? 'before' : undefined });
     tabelasDe(p, sec).forEach((t) => {
       if (tabelasDe(p, sec).length > 1 || t.titulo !== SECOES[sec]) content.push({ text: t.titulo, fontSize: 10.5, bold: true, margin: [0, 6, 0, 3] });
       const body = [t.cab.map((h, i) => ({ text: h, bold: true, color: '#fff', fillColor: '#141414', alignment: t.num.includes(i) ? 'right' : 'left', fontSize: 8.5 }))];
       t.linhas.forEach((l) => body.push(l.map((v, i) => ({ text: fmt(v, t.num.includes(i)), alignment: t.num.includes(i) ? 'right' : 'left', fontSize: 8.5, fillColor: '#F3F3F3' }))));
       if (t.total) body.push(t.total.map((v, i) => ({ text: fmt(v, t.num.includes(i)), bold: true, alignment: t.num.includes(i) ? 'right' : 'left', fontSize: 8.5, fillColor: '#FFF2CC' })));
-      content.push({ table: { headerRows: 1, widths: t.cab.map((_, i) => (i === (t.cab[0] === 'Código' || t.cab[0] === 'Item' ? 1 : 0) ? '*' : 'auto')), body },
+      content.push({ table: { headerRows: 1, widths: t.cab.map((_, i) => (i === (t.cab[0] === 'Código' ? 1 : 0) ? '*' : 'auto')), body },
         layout: { hLineColor: () => '#D9D9D9', vLineColor: () => '#D9D9D9', hLineWidth: () => 0.5, vLineWidth: () => 0.5 }, margin: [0, 0, 0, 8] });
     });
   });
   const dd = {
-    pageSize: 'A4', pageOrientation: 'landscape', pageMargins: [36, 36, 36, 40], content,
+    pageSize: 'A4', pageOrientation: 'landscape', pageMargins: [36, 40, 36, 40], content,
+    header: (pg) => (pg === 1 ? null : { image: logo, width: 80, margin: [36, 12, 0, 0] }),
     footer: (pg, tot) => ({ columns: [{ text: `${numeroProposta(p)} ${p.rev} · precificação interna`, fontSize: 8, color: '#595959' }, { text: `Página ${pg} de ${tot}`, alignment: 'right', fontSize: 8, color: '#595959' }], margin: [36, 12, 36, 0] }),
   };
   const blob = await new Promise((res) => pdfMake.createPdf(dd).getBlob(res));
