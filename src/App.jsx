@@ -520,8 +520,8 @@ function PassoPreco({ p, set, R, setAviso }) {
   const novo = () => ({ desc: '', un: 'vb', qtd: 1, unit: 0 });
   return (
     <div className="pilha">
-      <section className="card baixar-destaque">
-        <div><strong>Precificação detalhada (documento interno)</strong><p className="suave pequeno">Cada parte separada ou tudo junto, em Excel ou PDF. Contém custos: não envie ao cliente.</p></div>
+      <details className="card baixar-destaque">
+        <summary><strong>Baixar precificação detalhada (Excel ou PDF)</strong><span className="suave pequeno"> · documento interno, contém custos: não envie ao cliente</span><span className="ajuda-acao"><span className="abrir">Mostrar opções</span><span className="fechar">Fechar</span></span></summary>
         <div className="pilha-curta">
           <BaixarSecao p={p} secoes={['materiais']} rotulo="Materiais" setAviso={setAviso} />
           <BaixarSecao p={p} secoes={['mo']} rotulo="Mão de obra" setAviso={setAviso} />
@@ -529,7 +529,7 @@ function PassoPreco({ p, set, R, setAviso }) {
           <BaixarSecao p={p} secoes={['resumo']} rotulo="Resumo e preço de venda" setAviso={setAviso} />
           <BaixarSecao p={p} secoes={['resumo', 'materiais', 'mo', 'custos']} rotulo="Precificação completa" setAviso={setAviso} />
         </div>
-      </section>
+      </details>
       <section className="card">
         <h2>Formação do preço de venda</h2>
         <div className="linha-campos">

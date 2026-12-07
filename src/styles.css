@@ -206,3 +206,67 @@ hr { border: none; border-top: 1px solid var(--linha); margin: 16px 0; }
 .legenda-passos i { display: inline-flex; width: 16px; height: 16px; border-radius: 50%; align-items: center; justify-content: center; font-style: normal; font-size: 10px; vertical-align: -3px; margin-right: 4px; }
 .leg-ok { background: #2E7D45; color: #fff; }
 .leg-falta { background: #E07B00; width: 9px !important; height: 9px !important; vertical-align: 0 !important; }
+
+/* ===== visual clean ===== */
+body { background: #F6F6F5; }
+.topo { padding: 12px 28px; }
+.tag-teste { background: transparent; color: var(--amarelo); border: 1px solid var(--amarelo); }
+.abas-principais { border-bottom-color: #ECECEC; }
+.conteudo { padding-top: 28px; }
+.card { border: 1px solid #ECECEC; border-radius: 14px; padding: 24px; }
+.card.destaque { border-top: 3px solid var(--amarelo); }
+h2 { font-weight: 600; letter-spacing: -0.01em; }
+input, select, textarea { border-color: #D6D6D6; }
+.btn { border-color: #CFCFCF; }
+.btn:hover:not(:disabled) { border-color: var(--preto); }
+.btn.escuro, .btn.amarelo { border-color: transparent; }
+.tabela th { color: #8A8A8A; font-weight: 500; border-bottom-color: #EEEEEE; }
+.tabela td { border-bottom-color: #F3F3F3; }
+.pill { border-color: #DADADA; }
+
+/* blocos que eram pretos ficam claros, com o amarelo só como destaque */
+.numero-box { background: #FFF8E1; color: #6B5300; border: 1px solid #F3E2A6; }
+.numero-box strong { color: var(--preto); }
+.total-box { background: #fff; color: var(--preto); border: 1px solid #ECECEC; border-left: 4px solid var(--amarelo); text-align: left; }
+.total-box span { color: #6E6E6E; }
+.total-box strong { color: var(--preto); }
+.card.escuro { background: #fff; color: var(--preto); }
+.card.escuro .campo span { color: #404040; }
+.card.escuro textarea, .card.escuro input, .item-comercial textarea { background: #fff; color: var(--preto); border-color: #D6D6D6; }
+.item-comercial { border-bottom-color: #EFEFEF; }
+.item-comercial.total { color: var(--preto); background: #FFF8E1; border-radius: 10px; padding: 12px; margin-top: 8px; }
+ol.claro { color: #404040; }
+.previa-linha { border-bottom-color: #EFEFEF; }
+.previa-linha em { color: #7A7A7A; }
+.previa-linha select { background: #fff; color: var(--preto); border-color: #D6D6D6; }
+.btn.contorno-claro { color: var(--preto); border-color: #CFCFCF; }
+.kpi-card { border: 1px solid #ECECEC; }
+.kpi-card.on { border-color: var(--preto); }
+.kpi-card.escuro { background: #fff; color: var(--preto); }
+.previas-numero > div { background: #FFF8E1; color: var(--preto); border: 1px solid #F3E2A6; }
+.baixar-destaque { background: #fff; border: 1px solid #ECECEC; }
+.upload { border-color: #CFCFCF; background: #FCFCFC; }
+
+/* etapas mais leves */
+.passos { background: transparent; padding: 0; gap: 4px; border-bottom: 1px solid #E6E6E6; border-radius: 0; }
+.passos button { border-radius: 10px 10px 0 0; border-bottom: 3px solid transparent; }
+.passos button.ativo { background: #fff; color: var(--preto); border-bottom-color: var(--amarelo); box-shadow: 0 -1px 0 #ECECEC inset; }
+.legenda-passos { color: #8A8A8A; margin-top: 8px; }
+
+/* guia de 3 passos mais compacto */
+.como-funciona { gap: 0; background: #fff; border: 1px solid #ECECEC; border-radius: 14px; }
+.passo-guia { background: transparent; border-radius: 0; padding: 14px 18px; }
+.passo-guia + .passo-guia { border-left: 1px solid #F0F0F0; }
+.passo-guia > span { width: 26px; height: 26px; font-size: 13px; }
+@media (max-width: 760px) { .passo-guia + .passo-guia { border-left: 0; border-top: 1px solid #F0F0F0; } }
+
+/* ajuda mais discreta */
+.ajuda { background: #F4F8FD; border: 1px solid #E3ECF7; }
+details.baixar-destaque { display: block; padding: 0; }
+details.baixar-destaque summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 16px 24px; cursor: pointer; list-style: none; min-height: 44px; }
+details.baixar-destaque summary::-webkit-details-marker { display: none; }
+details.baixar-destaque summary .ajuda-acao { margin-left: auto; color: #1B3F73; }
+details.baixar-destaque .ajuda-acao .fechar, details.baixar-destaque[open] .ajuda-acao .abrir { display: none; }
+details.baixar-destaque[open] .ajuda-acao .fechar { display: inline; }
+details.baixar-destaque[open] summary .ajuda-acao::after { content: ' ▴'; }
+details.baixar-destaque .pilha-curta { padding: 0 24px 18px; align-items: flex-start; }
